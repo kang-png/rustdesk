@@ -34,6 +34,8 @@ const INVALID_DISPLAY_IDX: i32 = -1;
 
 #[derive(Default)]
 struct StateCursor {
+    #[cfg(windows)]
+    hidden_game: Option<bool>,
     hcursor: u64,
     cursor_data: Arc<Message>,
     cached_cursor_data: HashMap<u64, Arc<Message>>,
@@ -393,7 +395,12 @@ fn run_pos(sp: EmptyExtraFieldService, state: &mut StatePos) -> ResultType<()> {
 }
 
 fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()> {
-    if let Some(hcursor) = crate::get_cursor()? {
+    let cursor = crate::get_cursor()?;
+    if let Some(hcursor) = cursor {
+        #[cfg(windows)]
+        {
+            state.hidden_game = None;
+        }
         if hcursor != state.hcursor {
             let msg;
             // On the DRM path get_cursor_data() may return a snapshot whose id has advanced past the
@@ -462,6 +469,26 @@ fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()>
                 sp.send_shared(msg.clone());
                 state.cursor_data = msg;
             }
+        }
+    }
+    #[cfg(windows)]
+    if cursor.is_none() {
+        state.hcursor = 0;
+        // A new subscriber also receives this shape in the snapshot below.
+        // Legacy clients render transparent pixels and need no new protocol.
+        let game = crate::platform::hidden_game_pointer();
+        if state.hidden_game != Some(game) {
+            state.hidden_game = Some(game);
+            let size = if game { 2 } else { 1 };
+            let shape = CursorData {
+                width: size,
+                height: size,
+                colors: vec![0; (size * size * 4) as usize].into(),
+                ..Default::default()
+            };
+            let msg = cursor_shape_message(shape, hbb_common::compress::compress);
+            sp.send_shared(msg.clone());
+            state.cursor_data = msg;
         }
     }
     sp.snapshot(|sps| {

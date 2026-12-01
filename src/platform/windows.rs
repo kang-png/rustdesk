@@ -215,6 +215,39 @@ pub fn get_cursor() -> ResultType<Option<u64>> {
     }
 }
 
+/// Called only after GetCursorInfo reports a hidden pointer. A foreground
+/// window filling its monitor or confining the pointer is a game-look hint.
+pub fn hidden_game_pointer() -> bool {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() || hwnd == GetDesktopWindow() || hwnd == GetShellWindow() {
+            return false;
+        }
+        let mut window: RECT = mem::zeroed();
+        if GetWindowRect(hwnd, &mut window) == 0 {
+            return false;
+        }
+        let mut clip: RECT = mem::zeroed();
+        if GetClipCursor(&mut clip) != 0 && clip.right > clip.left && clip.bottom > clip.top {
+            let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            if (clip.left > x || clip.top > y ||
+                clip.right < x + GetSystemMetrics(SM_CXVIRTUALSCREEN) ||
+                clip.bottom < y + GetSystemMetrics(SM_CYVIRTUALSCREEN)) &&
+                clip.left >= window.left && clip.top >= window.top &&
+                clip.right <= window.right && clip.bottom <= window.bottom {
+                return true;
+            }
+        }
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFO = mem::zeroed();
+        info.cbSize = mem::size_of::<MONITORINFO>() as _;
+        GetMonitorInfoW(monitor, &mut info) != 0 &&
+            window.left <= info.rcMonitor.left && window.top <= info.rcMonitor.top &&
+            window.right >= info.rcMonitor.right && window.bottom >= info.rcMonitor.bottom
+    }
+}
+
 struct IconInfo(ICONINFO);
 
 impl IconInfo {
