@@ -95,7 +95,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   AndroidGameInput? _gameInput;
   Worker? _gameFrameWorker;
   bool _mouseCaptured = false;
-  bool _localMouse = false;
+
+  bool get _localMouse => isAndroid && !_mouseCaptured;
+
+  void _syncSessionSystemUi() {
+    // ColorOS hides the system floating ball while a session is immersive.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+        overlays: _localMouse ? SystemUiOverlay.values : []);
+  }
 
   void _syncGameInput() => _gameInput?.sync();
   String _value = '';
@@ -138,7 +145,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       forceRelay: widget.forceRelay,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+      _syncSessionSystemUi();
       gFFI.dialogManager
           .showLoading(translate('Connecting...'), onCancel: closeConnection);
     });
@@ -148,10 +155,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           !gFFI.ffiModel.waitForFirstImage.value,
           (captured) {
         if (mounted && _mouseCaptured != captured) {
-          setState(() {
-            _mouseCaptured = captured;
-            _localMouse = !captured;
-          });
+          setState(() => _mouseCaptured = captured);
+          _syncSessionSystemUi();
         }
       });
       _physicalFocusNode.addListener(_syncGameInput);
@@ -314,7 +319,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   void onSoftKeyboardChanged(bool visible) {
     if (!visible) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+      _syncSessionSystemUi();
       // [pi.version.isNotEmpty] -> check ready or not, avoid login without soft-keyboard
       if (gFFI.chatModel.chatWindowOverlayEntry == null &&
           gFFI.ffiModel.pi.version.isNotEmpty) {
