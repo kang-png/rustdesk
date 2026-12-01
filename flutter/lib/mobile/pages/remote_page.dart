@@ -620,7 +620,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     return RawPointerMouseRegion(
       cursor: _localMouse ? SystemMouseCursors.basic :
           (ffiModel.keyboard ? SystemMouseCursors.none : MouseCursor.defer),
-      localMouse: _localMouse,
       inputModel: inputModel,
       // Disable RawKeyFocusScope before the connecting is established.
       // The "Delete" key on the soft keyboard may be grabbed when inputting the password dialog.
