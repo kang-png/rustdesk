@@ -120,7 +120,10 @@ class GameInput(
     private fun applyCapture() {
         if (Build.VERSION.SDK_INT < 26 || foreground !== this || !activity.hasWindowFocus()) return
         val hasMouse = devices.inputDeviceIds.any {
-            devices.getInputDevice(it)?.supportsSource(InputDevice.SOURCE_MOUSE) == true
+            // Android reclassifies an attached mouse while its pointer is captured.
+            val device = devices.getInputDevice(it)
+            device != null && (device.supportsSource(InputDevice.SOURCE_MOUSE) ||
+                device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE))
         }
         val capture = mouseSupported && hasMouse && (manualCapture ?: game)
         if (capture == requested && capture == view.hasPointerCapture()) return
