@@ -595,6 +595,7 @@ class RawPointerMouseRegion extends StatelessWidget {
   final InputModel inputModel;
   final Widget child;
   final MouseCursor? cursor;
+  final bool localMouse;
   final PointerEnterEventListener? onEnter;
   final PointerExitEventListener? onExit;
   final PointerDownEventListener? onPointerDown;
@@ -604,6 +605,7 @@ class RawPointerMouseRegion extends StatelessWidget {
     this.onEnter,
     this.onExit,
     this.cursor,
+    this.localMouse = false,
     this.onPointerDown,
     this.onPointerUp,
     required this.inputModel,
@@ -613,17 +615,21 @@ class RawPointerMouseRegion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerHover: inputModel.onPointHoverImage,
+      onPointerHover: localMouse ? null : inputModel.onPointHoverImage,
       onPointerDown: (evt) {
+        if (localMouse && evt.kind == PointerDeviceKind.mouse) return;
         onPointerDown?.call(evt);
         inputModel.onPointDownImage(evt);
       },
       onPointerUp: (evt) {
+        if (localMouse && evt.kind == PointerDeviceKind.mouse) return;
         onPointerUp?.call(evt);
         inputModel.onPointUpImage(evt);
       },
-      onPointerMove: inputModel.onPointMoveImage,
-      onPointerSignal: inputModel.onPointerSignalImage,
+      onPointerMove: (evt) {
+        if (!localMouse || evt.kind != PointerDeviceKind.mouse) inputModel.onPointMoveImage(evt);
+      },
+      onPointerSignal: localMouse ? null : inputModel.onPointerSignalImage,
       onPointerPanZoomStart: inputModel.onPointerPanZoomStart,
       onPointerPanZoomUpdate: inputModel.onPointerPanZoomUpdate,
       onPointerPanZoomEnd: inputModel.onPointerPanZoomEnd,

@@ -95,6 +95,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   AndroidGameInput? _gameInput;
   Worker? _gameFrameWorker;
   bool _mouseCaptured = false;
+  bool _localMouse = false;
 
   void _syncGameInput() => _gameInput?.sync();
   String _value = '';
@@ -146,7 +147,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _gameInput = AndroidGameInput(inputModel, () => _physicalFocusNode.hasPrimaryFocus &&
           !gFFI.ffiModel.waitForFirstImage.value,
           (captured) {
-        if (mounted && _mouseCaptured != captured) setState(() => _mouseCaptured = captured);
+        if (mounted && _mouseCaptured != captured) {
+          setState(() {
+            _mouseCaptured = captured;
+            _localMouse = !captured;
+          });
+        }
       });
       _physicalFocusNode.addListener(_syncGameInput);
       gFFI.ffiModel.addListener(_syncGameInput);
@@ -612,7 +618,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Widget getRawPointerAndKeyBody(Widget child) {
     final ffiModel = Provider.of<FfiModel>(context);
     return RawPointerMouseRegion(
-      cursor: ffiModel.keyboard ? SystemMouseCursors.none : MouseCursor.defer,
+      cursor: _localMouse ? SystemMouseCursors.basic :
+          (ffiModel.keyboard ? SystemMouseCursors.none : MouseCursor.defer),
+      localMouse: _localMouse,
       inputModel: inputModel,
       // Disable RawKeyFocusScope before the connecting is established.
       // The "Delete" key on the soft keyboard may be grabbed when inputting the password dialog.
