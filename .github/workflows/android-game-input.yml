@@ -24,7 +24,11 @@ jobs:
           cache: true
       - name: Prepare official Android runtime
         run: |
-          git -C "$(dirname "$(dirname "$(which flutter)")")" apply "$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          sdk="$(dirname "$(dirname "$(which flutter)")")"
+          patch="$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          if ! git -C "$sdk" apply --reverse --check "$patch" 2>/dev/null; then
+            git -C "$sdk" apply "$patch"
+          fi
           curl --fail --retry 3 -L https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-aarch64-signed.apk -o /tmp/official.apk
           echo '6b3aca1a7e68c3f80e5abe7ec3bea3e5ff445a03cf77131ff79a1ee4270288ff  /tmp/official.apk' | sha256sum -c
           dir=flutter/android/app/src/main/jniLibs/arm64-v8a
@@ -39,6 +43,7 @@ jobs:
         run: |
           flutter config --jdk-dir "$JAVA_HOME_17_X64"
           sed -i 's/-Xmx1024M/-Xmx4096M/' android/gradle.properties
+          flutter test --reporter expanded test/android_game_input_test.dart
           flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
