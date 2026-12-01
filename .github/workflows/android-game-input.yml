@@ -36,8 +36,11 @@ jobs:
           echo "RUSTLS_ANDROID_MAVEN=$RUNNER_TEMP/rustls-platform-verifier-android-0.1.1/maven" >> "$GITHUB_ENV"
       - name: Build ARM64 client
         working-directory: flutter
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          flutter config --jdk-dir "$JAVA_HOME_17_X64"
+          sed -i 's/-Xmx1024M/-Xmx4096M/' android/gradle.properties
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: android-game-input-arm64
-          path: flutter/build/app/outputs/flutter-apk/app-debug.apk
+          path: flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
