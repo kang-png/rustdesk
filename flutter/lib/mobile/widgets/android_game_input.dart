@@ -13,20 +13,28 @@ class AndroidGameInput {
   final void Function(bool) captureChanged;
   bool ready = false;
   int _buttons = 0;
+  bool? _lastActive;
+  bool? _lastMouse;
   final _pressed = <int, String>{};
 
   AndroidGameInput(this.input, this.focused, this.captureChanged) {
     channel.setMethodCallHandler(_event);
   }
 
-  bool get active => ready && focused() && input.keyboardInputAllowed &&
-      input.keyboardPerm && !input.isViewOnly;
+  bool get active =>
+      ready &&
+      focused() &&
+      input.keyboardInputAllowed &&
+      input.keyboardPerm &&
+      !input.isViewOnly;
 
   void sync() {
-    channel.invokeMethod<void>('session', {
-      'active': active,
-      'mouse': ready && input.isRelativeMouseModeSupported,
-    });
+    final enable = active;
+    final mouse = ready && input.isRelativeMouseModeSupported;
+    if (_lastActive == enable && _lastMouse == mouse) return;
+    _lastActive = enable;
+    _lastMouse = mouse;
+    channel.invokeMethod<void>('session', {'active': enable, 'mouse': mouse});
   }
 
   Future<void> _event(MethodCall call) async {
@@ -54,10 +62,13 @@ class AndroidGameInput {
       case 'wheel':
         if (!active) return;
         final axes = call.arguments as List;
-        await bind.sessionSendMouse(sessionId: input.sessionId,
-            msg: jsonEncode(input.modify({'type': 'wheel',
+        await bind.sessionSendMouse(
+            sessionId: input.sessionId,
+            msg: jsonEncode(input.modify({
+              'type': 'wheel',
               'x': (-axes[0]).round().toString(),
-              'y': axes[1].round().toString()})));
+              'y': axes[1].round().toString()
+            })));
         break;
       case 'key':
         final args = call.arguments as List;
@@ -70,7 +81,13 @@ class AndroidGameInput {
           key = physicalKeyMap[data.physicalKey.usbHidUsage] ??
               logicalKeyMap[data.logicalKey.keyId];
           // Some Android keyboards omit scan codes on modifier events.
-          key ??= const {117: 'Meta', 118: 'RWin', 57: 'VK_MENU', 58: 'RAlt', 61: 'VK_TAB'}[code];
+          key ??= const {
+            117: 'Meta',
+            118: 'RWin',
+            57: 'VK_MENU',
+            58: 'RAlt',
+            61: 'VK_TAB'
+          }[code];
           if (key == null && code >= 29 && code <= 54) {
             key = 'VK_${String.fromCharCode(65 + code - 29)}';
           }
@@ -78,18 +95,31 @@ class AndroidGameInput {
         } else {
           key = _pressed.remove(code);
         }
-        if (key != null) input.inputKey(key, down: down, press: false);
+        if (key != null) _sendKey(key, down);
         break;
     }
+  }
+
+  void _sendKey(String key, bool down) {
+    bind.sessionInputKey(
+        sessionId: input.sessionId,
+        name: key,
+        down: down,
+        press: false,
+        alt: input.alt || _pressed.containsKey(57) || _pressed.containsKey(58),
+        ctrl: input.ctrl,
+        shift: input.shift,
+        command: input.command ||
+            _pressed.containsKey(117) ||
+            _pressed.containsKey(118));
   }
 
   void dispose() {
     ready = false;
     sync();
-    for (final key in _pressed.values) {
-      input.inputKey(key, down: false, press: false);
+    for (final code in _pressed.keys.toList().reversed) {
+      _sendKey(_pressed.remove(code)!, false);
     }
-    _pressed.clear();
     for (final button in MouseButtons.values) {
       if ((_buttons & (1 << button.index)) != 0) input.sendMouse('up', button);
     }

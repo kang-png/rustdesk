@@ -93,6 +93,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
   AndroidGameInput? _gameInput;
+  Worker? _gameFrameWorker;
   bool _mouseCaptured = false;
 
   void _syncGameInput() => _gameInput?.sync();
@@ -142,11 +143,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
     WakelockManager.enable(_uniqueKey);
     if (isAndroid) {
-      _gameInput = AndroidGameInput(inputModel, () => _physicalFocusNode.hasPrimaryFocus,
+      _gameInput = AndroidGameInput(inputModel, () => _physicalFocusNode.hasPrimaryFocus &&
+          !gFFI.ffiModel.waitForFirstImage.value,
           (captured) {
         if (mounted && _mouseCaptured != captured) setState(() => _mouseCaptured = captured);
       });
       _physicalFocusNode.addListener(_syncGameInput);
+      gFFI.ffiModel.addListener(_syncGameInput);
+      _gameFrameWorker = ever(gFFI.ffiModel.waitForFirstImage, (_) => _syncGameInput());
     }
     _physicalFocusNode.requestFocus();
     HardwareKeyboard.instance.addHandler(_handleLocalKeyEvent);
@@ -200,6 +204,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    _gameFrameWorker?.dispose();
+    gFFI.ffiModel.removeListener(_syncGameInput);
     _physicalFocusNode.removeListener(_syncGameInput);
     _gameInput?.dispose();
     _gameInput = null;

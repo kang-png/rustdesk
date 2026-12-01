@@ -167,7 +167,7 @@ class GameInput(
         val key = e.deviceId to code
         val meta = code == KeyEvent.KEYCODE_META_LEFT || code == KeyEvent.KEYCODE_META_RIGHT
         val alt = code == KeyEvent.KEYCODE_ALT_LEFT || code == KeyEvent.KEYCODE_ALT_RIGHT
-        val chord = e.isMetaPressed || (e.isAltPressed && code == KeyEvent.KEYCODE_TAB)
+        val chord = e.isMetaPressed || e.isAltPressed
         if (!meta && !alt && !chord && key !in keys) return false
         if (e.isSystem && !meta && code != KeyEvent.KEYCODE_TAB) return false
         if (down) {
