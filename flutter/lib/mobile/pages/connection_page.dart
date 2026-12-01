@@ -237,7 +237,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           color: MyTheme.idColor,
                         ),
                         decoration: InputDecoration(
-                          labelText: translate('Remote ID'),
+                          labelText: isAndroid ? '${translate('Remote ID')} / IP' : translate('Remote ID'),
+                          hintText: isAndroid ? '192.168.1.10:21118' : null,
                           // hintText: 'Enter your remote ID',
                           border: InputBorder.none,
                           helperStyle: const TextStyle(

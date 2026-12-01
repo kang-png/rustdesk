@@ -2,4 +2,7 @@
     <string name="app_name">RustDesk</string>
     <string name="accessibility_service_description">Allow other devices to control your phone using virtual touch, when RustDesk screen sharing is established</string>
     <string name="foreground_service_special_use_subtype">Keeps the RustDesk remote desktop host available for authorized unattended connections and foreground notifications without starting screen capture before user approval.</string>
+    <string name="game_shortcuts_name">RustDesk Game Input · 键盘快捷键</string>
+    <string name="game_shortcuts_description">在已连接且聚焦的远程桌面中转发实体键盘的 Win 组合键和 Alt+Tab。Ctrl+Shift+Enter 切换鼠标捕获。</string>
+    <string name="game_mouse_unsupported">当前设备或被控端不支持相对鼠标。</string>
 </resources>

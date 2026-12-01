@@ -1498,11 +1498,11 @@ class InputModel {
   ///
   /// Accumulates fractional deltas to avoid losing slow/fine movements.
   /// Only sends events when relative mouse mode is enabled and supported.
-  Future<void> sendMobileRelativeMouseMove(double dx, double dy) async {
+  Future<void> sendMobileRelativeMouseMove(double dx, double dy, {bool captured = false}) async {
     if (!keyboardPerm) return;
     if (isViewCamera) return;
     // Only send relative mouse events when relative mode is enabled and supported.
-    if (!isRelativeMouseModeSupported || !relativeMouseMode.value) return;
+    if (!isRelativeMouseModeSupported || (!captured && !relativeMouseMode.value)) return;
     _mobileDeltaRemainderX += dx;
     _mobileDeltaRemainderY += dy;
     final x = _mobileDeltaRemainderX.truncate();

@@ -105,7 +105,7 @@ android {
         minSdkVersion 22
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
-        versionName flutterVersionName
+        versionName "${flutterVersionName}-game.1"
     }
 
     signingConfigs {

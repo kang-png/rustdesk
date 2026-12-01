@@ -24,6 +24,7 @@ import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../widgets/dialog.dart';
+import '../widgets/android_game_input.dart';
 import '../widgets/custom_scale_widget.dart';
 
 final initText = '1' * 1024;
@@ -91,6 +92,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Timer? _timer;
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
+  AndroidGameInput? _gameInput;
+  bool _mouseCaptured = false;
+
+  void _syncGameInput() => _gameInput?.sync();
   String _value = '';
   Orientation? _currentOrientation;
   final _uniqueKey = UniqueKey();
@@ -136,6 +141,13 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           .showLoading(translate('Connecting...'), onCancel: closeConnection);
     });
     WakelockManager.enable(_uniqueKey);
+    if (isAndroid) {
+      _gameInput = AndroidGameInput(inputModel, () => _physicalFocusNode.hasPrimaryFocus,
+          (captured) {
+        if (mounted && _mouseCaptured != captured) setState(() => _mouseCaptured = captured);
+      });
+      _physicalFocusNode.addListener(_syncGameInput);
+    }
     _physicalFocusNode.requestFocus();
     HardwareKeyboard.instance.addHandler(_handleLocalKeyEvent);
     gFFI.inputModel.listenToMouse(true);
@@ -159,6 +171,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       // side effect of registering callbacks (inside toolbarControls) is
       // what we want here.
       if (mounted) {
+        _gameInput?.ready = true;
+        _syncGameInput();
         toolbarControls(context, widget.id, gFFI);
         // Mobile has no DesktopTabController, so tab-switch shortcuts will
         // log a no-handler debug line if a user binds one.
@@ -186,6 +200,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    _physicalFocusNode.removeListener(_syncGameInput);
+    _gameInput?.dispose();
+    _gameInput = null;
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -620,6 +637,28 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                         clientClose(sessionId, gFFI);
                       },
                     ),
+                    if (isAndroid && !ffiModel.viewOnly && ffiModel.keyboard)
+                      PopupMenuButton<String>(
+                        tooltip: '游戏键鼠',
+                        icon: Icon(_mouseCaptured ? Icons.gps_fixed : Icons.sports_esports),
+                        onSelected: (action) {
+                          if (action == 'toggle') {
+                            _physicalFocusNode.requestFocus();
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              _syncGameInput();
+                              AndroidGameInput.channel.invokeMethod<void>('toggle');
+                            });
+                          } else {
+                            AndroidGameInput.channel.invokeMethod<void>('settings');
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'toggle', child: Text(_mouseCaptured
+                              ? '释放鼠标 · Ctrl+Shift+Enter' : '捕获鼠标 · Ctrl+Shift+Enter')),
+                          const PopupMenuItem(value: 'settings', child: Text('实体键盘快捷键 · 无障碍设置')),
+                        ],
+                      ),
                     IconButton(
                       color: Colors.white,
                       icon: Icon(Icons.tv),

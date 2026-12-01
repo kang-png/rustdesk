@@ -53,6 +53,7 @@ class MainActivity : FlutterActivity() {
             get() = _rdClipboardManager;
     }
 
+    private var gameInput: GameInput? = null
     private val channelTag = "mChannel"
     private val logTag = "mMainActivity"
     private var mainService: MainService? = null
@@ -91,6 +92,14 @@ class MainActivity : FlutterActivity() {
             channelTag
         )
         initFlutterChannel(flutterMethodChannel!!)
+        // The FlutterView is attached after configureFlutterEngine on a cold start.
+        window.decorView.post {
+            if (!isDestroyed) {
+                val view = findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
+                if (view != null) gameInput = GameInput(this, view,
+                    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rustdesk/game-input"))
+            }
+        }
         thread {
             try {
                 setCodecInfo()
@@ -111,7 +120,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(focused: Boolean) {
+        super.onWindowFocusChanged(focused)
+        gameInput?.focus(focused)
+    }
+
+    override fun onPointerCaptureChanged(captured: Boolean) {
+        super.onPointerCaptureChanged(captured)
+        gameInput?.captureChanged(captured)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (gameInput?.shortcut(event) == true) return true
         if (event.action == KeyEvent.ACTION_DOWN &&
             KeyEvent.isModifierKey(event.keyCode) && currentFocus == null) {
             // Android can drop modifier-first input when the native view has no focus.
@@ -254,6 +274,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        gameInput?.dispose()
         documentPicker.close()
         Log.e(logTag, "onDestroy")
         // The process can outlive the UI whenever something keeps it alive:
