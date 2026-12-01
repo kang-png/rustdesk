@@ -519,6 +519,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
   }
 
+  void _restoreGameKeyboardFocus() {
+    if (!isAndroid) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_showEdit && !_showGestureHelp &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _physicalFocusNode.requestFocus();
+      }
+    });
+  }
+
   Widget _bottomWidget() => _showGestureHelp
       ? getGestureHelp()
       : (_showBar && gFFI.ffiModel.pi.displays.isNotEmpty
@@ -565,6 +575,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                         _showBar = !_showBar;
                       }
                     });
+                    _restoreGameKeyboardFocus();
                   }),
           bottomNavigationBar: Obx(() => Stack(
                 alignment: Alignment.bottomCenter,
@@ -754,6 +765,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                     ? null
                     : () {
                         setState(() => _showBar = !_showBar);
+                        _restoreGameKeyboardFocus();
                       },
               )),
         ],
