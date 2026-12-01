@@ -1,0 +1,43 @@
+name: Android input fork
+on:
+  push:
+    branches: [codex/android-game-input]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    uses: ./.github/workflows/bridge.yml
+  android:
+    needs: bridge
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: bridge-artifact
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.24.5
+          cache: true
+      - name: Prepare official Android runtime
+        run: |
+          git -C "$(dirname "$(dirname "$(which flutter)")")" apply "$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          curl --fail --retry 3 -L https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-aarch64-signed.apk -o /tmp/official.apk
+          echo '6b3aca1a7e68c3f80e5abe7ec3bea3e5ff445a03cf77131ff79a1ee4270288ff  /tmp/official.apk' | sha256sum -c
+          dir=flutter/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$dir"
+          for lib in librustdesk.so libc++_shared.so; do unzip -p /tmp/official.apk "lib/arm64-v8a/$lib" > "$dir/$lib"; done
+          curl --fail --retry 3 -Ls https://static.crates.io/crates/rustls-platform-verifier-android/rustls-platform-verifier-android-0.1.1.crate -o /tmp/verifier.crate
+          echo 'f87165f0995f63a9fbeea62b64d10b4d9d8e78ec6d7d51fb2125fda7bb36788f  /tmp/verifier.crate' | sha256sum -c
+          tar -xf /tmp/verifier.crate -C "$RUNNER_TEMP"
+          echo "RUSTLS_ANDROID_MAVEN=$RUNNER_TEMP/rustls-platform-verifier-android-0.1.1/maven" >> "$GITHUB_ENV"
+      - name: Build ARM64 client
+        working-directory: flutter
+        run: flutter build apk --debug --target-platform android-arm64
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: android-game-input-arm64
+          path: flutter/build/app/outputs/flutter-apk/app-debug.apk
