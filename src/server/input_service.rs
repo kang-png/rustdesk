@@ -2760,6 +2760,14 @@ lazy_static::lazy_static! {
 mod cursor_shape_tests {
     use super::*;
 
+    #[test]
+    fn windows_hidden_cursor_ids_match_android() {
+        // Stable across full shape, ID-only cache hits and reconnection.
+        assert_eq!(crate::cursor_content_id(2, 2, 0, 0, &[0; 16]), 236305037343693);
+        assert_eq!(crate::cursor_content_id(1, 1, 0, 0, &[0; 4]), 1386979131403465);
+    }
+
+
     fn shape(id: u64) -> Arc<Message> {
         let mut msg = Message::new();
         msg.set_cursor_data(CursorData {

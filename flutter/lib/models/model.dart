@@ -3207,7 +3207,14 @@ class CursorModel with ChangeNotifier {
   double get hotx => _hotx;
   double get hoty => _hoty;
 
+  // Content IDs of the two transparent shapes emitted by the Windows host.
+  // Their pixels also hide the cursor on ordinary RustDesk clients.
+  static const hiddenGameCursorId = '236305037343693';
+  static const hiddenDesktopCursorId = '1386979131403465';
+  final windowsCursorId = ''.obs;
+
   set id(String id) {
+    if (isAndroid) windowsCursorId.value = id;
     if (_id != id) _unavailable = null;
     _id = id;
   }
@@ -3850,6 +3857,7 @@ class CursorModel with ChangeNotifier {
   }
 
   clear() {
+    windowsCursorId.value = '';
     _x = -10000;
     _x = -10000;
     _image = null;

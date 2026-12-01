@@ -32,6 +32,27 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
+  test('a host cursor change is forwarded even when focus is unchanged', () async {
+    final calls = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'session') calls.add(call.arguments as Map);
+      return null;
+    });
+    final controller = AndroidGameInput(_Mouse(), () => true, (_) {})..ready = true;
+    try {
+      controller.sync();
+      controller.sync(game: true);
+      controller.sync(game: true);
+      controller.sync();
+      await Future<void>.delayed(Duration.zero);
+      expect(calls.map((call) => call['game']), [false, true, false]);
+      expect(calls.every((call) => call['active'] == true), isTrue);
+    } finally {
+      controller.dispose();
+      messenger.setMockMethodCallHandler(channel, null);
+    }
+  });
+
   test('native capture follows session focus and releases held mouse buttons',
       () async {
     var focused = true;

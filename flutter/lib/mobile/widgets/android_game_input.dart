@@ -15,6 +15,7 @@ class AndroidGameInput {
   int _buttons = 0;
   bool? _lastActive;
   bool? _lastMouse;
+  bool? _lastGame;
   final _pressed = <int, String>{};
 
   AndroidGameInput(this.input, this.focused, this.captureChanged) {
@@ -28,13 +29,14 @@ class AndroidGameInput {
       input.keyboardPerm &&
       !input.isViewOnly;
 
-  void sync() {
+  void sync({bool game = false}) {
     final enable = active;
     final mouse = ready && input.isRelativeMouseModeSupported;
-    if (_lastActive == enable && _lastMouse == mouse) return;
+    if (_lastActive == enable && _lastMouse == mouse && _lastGame == game) return;
     _lastActive = enable;
     _lastMouse = mouse;
-    channel.invokeMethod<void>('session', {'active': enable, 'mouse': mouse});
+    _lastGame = game;
+    channel.invokeMethod<void>('session', {'active': enable, 'mouse': mouse, 'game': game});
   }
 
   Future<void> _event(MethodCall call) async {

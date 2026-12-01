@@ -94,10 +94,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   bool _showGestureHelp = false;
   AndroidGameInput? _gameInput;
   Worker? _gameFrameWorker;
+  Worker? _gameCursorWorker;
   bool _mouseCaptured = false;
   bool _localMouse = false;
 
-  void _syncGameInput() => _gameInput?.sync();
+  bool get _windowsGameCursor => gFFI.ffiModel.isPeerWindows &&
+      gFFI.cursorModel.windowsCursorId.value == CursorModel.hiddenGameCursorId;
+
+  void _syncGameInput() => _gameInput?.sync(game: _windowsGameCursor);
   String _value = '';
   Orientation? _currentOrientation;
   final _uniqueKey = UniqueKey();
@@ -153,6 +157,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             _localMouse = !captured;
           });
         }
+      });
+      _gameCursorWorker = ever(gFFI.cursorModel.windowsCursorId, (_) {
+        _syncGameInput();
       });
       _physicalFocusNode.addListener(_syncGameInput);
       gFFI.ffiModel.addListener(_syncGameInput);
@@ -211,6 +218,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   Future<void> dispose() async {
     _gameFrameWorker?.dispose();
+    _gameCursorWorker?.dispose();
     gFFI.ffiModel.removeListener(_syncGameInput);
     _physicalFocusNode.removeListener(_syncGameInput);
     _gameInput?.dispose();
@@ -809,7 +817,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             ),
           ];
           if (showCursorPaint) {
-            paints.add(CursorPaint(widget.id));
+            paints.add(isAndroid ? Obx(() {
+              final id = gFFI.cursorModel.windowsCursorId.value;
+              final hidden = gFFI.ffiModel.isPeerWindows &&
+                  (id == CursorModel.hiddenGameCursorId || id == CursorModel.hiddenDesktopCursorId);
+              return _mouseCaptured || hidden ? const SizedBox.shrink() : CursorPaint(widget.id);
+            }) : CursorPaint(widget.id));
           }
           if (gFFI.ffiModel.touchMode) {
             paints.add(FloatingMouse(

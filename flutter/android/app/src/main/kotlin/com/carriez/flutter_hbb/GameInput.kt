@@ -1,6 +1,8 @@
 package com.carriez.flutter_hbb
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.hardware.input.InputManager
 import android.os.Build
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -26,7 +28,7 @@ class GameInput(
     private val activity: MainActivity,
     private val view: View,
     private val channel: MethodChannel
-) {
+) : InputManager.InputDeviceListener {
     companion object {
         var foreground: GameInput? = null
             private set
@@ -34,12 +36,18 @@ class GameInput(
 
     private var session = false
     private var mouseSupported = false
+    private val devices = activity.getSystemService(Context.INPUT_SERVICE) as InputManager
+    private var game = false
+    // A manual choice lasts until the host switches between game-look and UI.
+    private var manualCapture: Boolean? = null
+    private val autoCapture = Runnable { applyCapture() }
     private var requested = false
     private var toggleKeyDown = false
     private var buttons = 0
     private val keys = mutableMapOf<Pair<Int, Int>, Int>()
 
     init {
+        devices.registerInputDeviceListener(this, null)
         if (Build.VERSION.SDK_INT >= 26) {
             view.setOnCapturedPointerListener { _, e -> pointer(e) }
         }
@@ -48,6 +56,9 @@ class GameInput(
                 "session" -> {
                     session = call.argument<Boolean>("active") == true
                     mouseSupported = call.argument<Boolean>("mouse") == true
+                    val nextGame = call.argument<Boolean>("game") == true
+                    if (nextGame != game) manualCapture = null
+                    game = nextGame
                     focus(activity.hasWindowFocus())
                     result.success(null)
                 }
@@ -62,7 +73,13 @@ class GameInput(
     }
 
     fun focus(focused: Boolean) {
-        if (focused && session) foreground = this else {
+        view.removeCallbacks(autoCapture)
+        if (focused && session) {
+            foreground = this
+            // Short cursor-hide animations must not capture an ordinary desktop mouse.
+            if (game && manualCapture == null) view.postDelayed(autoCapture, 180)
+            else applyCapture()
+        } else {
             if (foreground === this) foreground = null
             release()
         }
@@ -74,10 +91,11 @@ class GameInput(
         releaseButtons()
         keys.forEach { (key, scan) -> keyEvent(key.second, scan, false) }
         keys.clear()
-        if (Build.VERSION.SDK_INT >= 26 && view.hasPointerCapture()) view.releasePointerCapture()
+        if (Build.VERSION.SDK_INT >= 26) view.releasePointerCapture()
     }
 
     fun dispose() {
+        devices.unregisterInputDeviceListener(this)
         session = false
         focus(false)
         channel.setMethodCallHandler(null)
@@ -90,19 +108,38 @@ class GameInput(
             Toast.makeText(activity, R.string.game_mouse_unsupported, Toast.LENGTH_SHORT).show()
             return
         }
-        requested = !(requested || view.hasPointerCapture())
-        if (requested) {
+        manualCapture = !(requested || view.hasPointerCapture())
+        view.removeCallbacks(autoCapture)
+        applyCapture()
+    }
+
+    override fun onInputDeviceAdded(deviceId: Int) = focus(activity.hasWindowFocus())
+    override fun onInputDeviceRemoved(deviceId: Int) = focus(activity.hasWindowFocus())
+    override fun onInputDeviceChanged(deviceId: Int) = focus(activity.hasWindowFocus())
+
+    private fun applyCapture() {
+        if (Build.VERSION.SDK_INT < 26 || foreground !== this || !activity.hasWindowFocus()) return
+        val hasMouse = devices.inputDeviceIds.any {
+            devices.getInputDevice(it)?.supportsSource(InputDevice.SOURCE_MOUSE) == true
+        }
+        val capture = mouseSupported && hasMouse && (manualCapture ?: game)
+        if (capture == requested && capture == view.hasPointerCapture()) return
+        requested = capture
+        if (capture) {
             view.requestFocus()
             view.requestPointerCapture()
-            view.postDelayed({
-                if (!view.hasPointerCapture()) requested = false
-            }, 500)
-        } else view.releasePointerCapture()
+        } else {
+            view.releasePointerCapture()
+            releaseButtons()
+        }
     }
 
     fun captureChanged(captured: Boolean) {
         requested = captured
         if (!captured) releaseButtons()
+        else if (foreground !== this || !session || !(manualCapture ?: game)) {
+            if (Build.VERSION.SDK_INT >= 26) view.releasePointerCapture()
+        }
         channel.invokeMethod("captured", captured)
     }
 

@@ -104,8 +104,8 @@ android {
         applicationId "io.github.kangpng.rustdesk.gameinput"
         minSdkVersion 22
         targetSdkVersion 36
-        versionCode flutterVersionCode.toInteger()
-        versionName "${flutterVersionName}-game.1"
+        versionCode flutterVersionCode.toInteger() + 1
+        versionName "${flutterVersionName}-game.2"
     }
 
     signingConfigs {
